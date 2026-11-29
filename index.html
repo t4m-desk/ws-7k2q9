@@ -6305,6 +6305,17 @@ posSP+pushSpCSS+growSP+
       }).catch(function(err){ reply({ok:false, error:String(err&&err.message||err)}); });
       return;
     }
+    if(d.cmd==='saveTemplate'){ // 読み込んだページを「マイテンプレート」に登録（同じ名前があれば置き換え）
+      parseEmbed(String(d.html||'')).then(function(data){
+        return _tplList.init().then(function(){
+          var name=String(d.name||'').trim()||'テンプレート', a=loadTemplates().filter(function(t){ return t.name!==name; });
+          a.push({name:name, data:data, at:Date.now()});
+          var ok=saveTemplates(a); try{ buildTplList(); }catch(_){}
+          reply({ok:!!ok, n:a.length});
+        });
+      }).catch(function(err){ reply({ok:false, error:String(err&&err.message||err)}); });
+      return;
+    }
     if(d.cmd==='export'){
       bridgeReady().then(function(){
         var code=exportCodeNow();
