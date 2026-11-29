@@ -6286,6 +6286,34 @@ posSP+pushSpCSS+growSP+
     });
   });
 
+  // Tumblrの編集画面から、このエディタを枠の中で開いて「読み込み→書き出し」を自動で行うための窓口（tumblr.com からの依頼だけ受け付ける）
+  function bridgeReady(){ // 画像とフォントが読み終わるまで待つ（配置の計算に必要）
+    var imgs=Array.prototype.slice.call(document.querySelectorAll('img'));
+    var ps=imgs.map(function(im){ return (im.complete)?null:new Promise(function(r){ im.addEventListener('load',r,{once:true}); im.addEventListener('error',r,{once:true}); }); }).filter(Boolean);
+    var fr=(document.fonts&&document.fonts.ready)?document.fonts.ready:Promise.resolve();
+    return Promise.all(ps.concat([fr])).then(function(){ return new Promise(function(r){ setTimeout(r,800); }); });
+  }
+  window.addEventListener('message', function(e){
+    if(!/^https:\/\/([a-z0-9-]+\.)*tumblr\.com$/.test(e.origin)) return;
+    var d=e.data; if(!d || d.csBridge!==1) return;
+    function reply(o){ o.csBridge=1; o.id=d.id; try{ e.source.postMessage(o, e.origin); }catch(_){} }
+    if(d.cmd==='ping') return reply({ok:true, title:document.title});
+    if(d.cmd==='import'){
+      parseEmbed(String(d.html||'')).then(function(data){
+        applyLayout(data, true); render();
+        return bridgeReady().then(function(){ render(); return bridgeReady(); }).then(function(){ reply({ok:true, n:data.els.length}); });
+      }).catch(function(err){ reply({ok:false, error:String(err&&err.message||err)}); });
+      return;
+    }
+    if(d.cmd==='export'){
+      bridgeReady().then(function(){
+        var code=exportCodeNow();
+        return buildEmbedComment().then(function(cm){ var i=code.lastIndexOf('</body>'); reply({ok:true, code:(i>=0)?(code.slice(0,i)+cm+code.slice(i)):(code+'\n'+cm)}); });
+      }).catch(function(err){ reply({ok:false, error:String(err&&err.message||err)}); });
+      return;
+    }
+  });
+
   function buildB64Panel(){
     var panel=document.getElementById('b64-panel');
     var list=document.getElementById('b64-list');
