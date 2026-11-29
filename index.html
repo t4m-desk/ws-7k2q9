@@ -1119,7 +1119,7 @@
   function measureBoxes(items){ var pm=_txMode; if(pm==='both') _txMode='pc'; try{ return measureBoxes0(items); } finally{ _txMode=pm; } }
   function measureBoxes0(items){
     var t=state.theme;
-    var probe=document.createElement('div');
+    var probe=document.createElement('div'); probe.className='csprobe';
     probe.style.cssText='position:absolute;left:-99999px;top:0;visibility:hidden;font-family:'+t.font+';line-height:normal;';
     items.forEach(function(it){
       var e=(it.w!=null)?Object.assign({},it.el,{w:it.w}):it.el;
@@ -2605,7 +2605,7 @@
     box.innerHTML=swRadiosHTML();
     var st=document.getElementById('sw-style');
     if(!st){ st=document.createElement('style'); st.id='sw-style'; document.head.appendChild(st); }
-    st.textContent=SW_BASE_CSS+DP_BASE_CSS+FX_CSS+TX_SCROLL_CSS+swRulesCSS(); // FX_CSS：起動演出・光の帯の動き（編集画面にも必要）
+    st.textContent=SW_BASE_CSS+DP_BASE_CSS+FX_CSS+TX_SCROLL_CSS+FONT_FIX_CSS+swRulesCSS(); // FX_CSS：起動演出・光の帯の動き（編集画面にも必要）
   }
   // 表情差分の配列（保存・復元・書き出しで画像を扱う時に使う）
   function swExLists(el){
@@ -3659,6 +3659,9 @@
   function txScrollCss(el, t){ if(!txScrollOn(el)) return '';
     var ac=(t&&t.accent)||'#7f77dd';
     return 'height:'+Math.max(40, Math.round(+el.scrollH||200))+'px;overflow-y:auto;overscroll-behavior:contain;padding-right:6px;scrollbar-width:thin;scrollbar-color:'+hexRgba(ac,.85)+' transparent;--cssc:'+hexRgba(ac,.85)+';'; }
+  // 端末ごとのフォント差で高さが変わらないように：iPhoneの文字の自動拡大・和英間の自動すき間を止め、等幅フォント（行の高さ指定なし）の行の高さを固定する
+  var FONT_FIX_CSS='.cs-page,#stage,.csprobe{-webkit-text-size-adjust:100%;text-size-adjust:100%;text-autospace:no-autospace}'
+    +'.cs-stage [style*="px \'Share Tech Mono\'"],#stage [style*="px \'Share Tech Mono\'"],.csprobe [style*="px \'Share Tech Mono\'"]{line-height:1.15!important}';
   var TX_SCROLL_CSS='.csscr::-webkit-scrollbar{width:6px}.csscr::-webkit-scrollbar-track{background:transparent}.csscr::-webkit-scrollbar-thumb{background:var(--cssc);border-radius:3px}';
   function txScrollUsed(){ return state.els.some(txScrollOn); }
   /* ===== 下地：後ろの飾り（HUDリングなど）を隠す・ぼかす（el.bd: none / glass / solid） ===== */
@@ -6180,7 +6183,7 @@ posSP+pushSpCSS+growSP+
     body=body.replace(/>\n\s*</g,'><');
     // Tumblrの右上のボタン：hide=隠す／pad=重ならないよう上を空ける
     var tc=state.tumblrCtl, tcCss=(tc==='hide')?'iframe.tmblr-iframe,iframe.tmblr-iframe--desktop-loggedin-controls,iframe.tmblr-iframe--unified-controls,iframe.iframe-controls--desktop{display:none!important;}':'';
-    css=minifyCss(fontImports+'body{margin:0;'+pageBgCss+'}'+tcCss+'.cs-page{box-sizing:border-box;min-height:100vh;padding:'+(tc==='pad'?'64px 8px 16px':'16px 8px')+';}.cs-page *,.cs-page *::before,.cs-page *::after{box-sizing:border-box;}'+css);
+    css=minifyCss(fontImports+'body{margin:0;'+pageBgCss+'}'+FONT_FIX_CSS+tcCss+'.cs-page{box-sizing:border-box;min-height:100vh;padding:'+(tc==='pad'?'64px 8px 16px':'16px 8px')+';}.cs-page *,.cs-page *::before,.cs-page *::after{box-sizing:border-box;}'+css);
     var bootTop=(state.mode!=='grid' && fxOf().boot)?fxBootHTML(t, true):'';
     // タブ・画像切り替え・折り畳みでページの長さが変わる時、スクロールバーの出し入れで全体が横にずれないよう、場所を常に確保する
     if(state.mode!=='grid' && (tbMenus().length || swAnyLive() || hasCollapse())) css+='html{overflow-y:scroll;}'; // @import より後ろに置く（前に置くとフォント読み込みが無効になる）
