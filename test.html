@@ -6635,6 +6635,17 @@ posSP+pushSpCSS+growSP+
 #lm .imgf input[type=text]{flex:1;min-width:120px}
 #lm .imgf .th{width:30px;height:30px;border-radius:4px;border:1px solid var(--line,#ccc);background:#eee center/cover no-repeat;flex:none}
 #lm .imgf.drag{outline:2px dashed var(--accent,#7f77dd);outline-offset:2px}
+#lm .lm-crop{position:absolute;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;z-index:3}
+#lm .lm-crop.on{display:flex}
+#lm .lm-crop .box{background:#fff;border-radius:12px;padding:14px;width:min(460px,94vw);display:flex;flex-direction:column;gap:8px}
+#lm .lm-crop .stg{position:relative;width:100%;height:300px;background:#222 repeating-conic-gradient(#2a2a2a 0 25%,#222 0 50%) 0 0/16px 16px;overflow:hidden;border-radius:6px;touch-action:none;cursor:grab}
+#lm .lm-crop .stg img{position:absolute;left:0;top:0;transform-origin:0 0;user-select:none;-webkit-user-drag:none;pointer-events:none;max-width:none}
+#lm .lm-crop .frm{position:absolute;box-shadow:0 0 0 9999px rgba(0,0,0,.55);outline:2px solid #fff;pointer-events:none}
+#lm .lm-crop .frm.circle{border-radius:50%}
+#lm .lm-crop .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#lm .lm-crop .row input[type=range]{flex:1}
+#lm .lm-crop .asp button.on{background:var(--accent,#7f77dd);color:#fff;border-color:var(--accent,#7f77dd)}
+#lm .lm-crop .ask img{max-width:100%;max-height:260px;display:block;margin:0 auto;border-radius:6px}
 #lm .hint{font-size:11px;color:var(--sub,#888);margin:2px 0 6px}
 #lm .lm-io{position:absolute;inset:0;background:rgba(0,0,0,.35);display:none;align-items:center;justify-content:center;z-index:2}
 #lm .lm-io.on{display:flex}
@@ -6660,6 +6671,17 @@ posSP+pushSpCSS+growSP+
     <div class="lm-form" id="lm-form"></div>
     <div class="lm-pv" id="lm-pv"><iframe id="lm-frame" title="一覧のプレビュー"></iframe></div>
   </div>
+  <div class="lm-crop" id="lm-crop"><div class="box">
+    <b id="lm-crop-t">画像をトリミングしますか？</b>
+    <div class="ask" id="lm-crop-ask"><img id="lm-crop-prev" alt=""></div>
+    <div id="lm-crop-ui" style="display:none">
+      <div class="stg" id="lm-crop-stg"><img id="lm-crop-img" alt=""><div class="frm" id="lm-crop-frm"></div></div>
+      <div class="hint">画像をドラッグして位置を合わせ、下のつまみで拡大します。</div>
+      <div class="row"><span style="font-size:12px">拡大</span><input type="range" id="lm-crop-z" min="1" max="4" step="0.01" value="1"></div>
+      <div class="row asp" id="lm-crop-asp"><span style="font-size:12px">形</span><button type="button" class="mini" data-a="1">正方形（表の丸）</button><button type="button" class="mini" data-a="1.39">横長（裏の写真）</button><button type="button" class="mini" data-a="0.75">縦長</button></div>
+    </div>
+    <div class="row" style="justify-content:flex-end" id="lm-crop-btns"></div>
+  </div></div>
   <div class="lm-io" id="lm-io"><div class="box">
     <b id="lm-io-t">書き出し</b>
     <div class="hint" id="lm-io-h"></div>
@@ -6740,8 +6762,39 @@ function build(s){
 var form=document.getElementById('lm-form'),frame=document.getElementById('lm-frame'),tmr;
 function pv(){clearTimeout(tmr);tmr=setTimeout(function(){frame.srcdoc=build(st);save()},150)}
 function inp(lbl,val,on,type){var l=document.createElement('label');l.className='f';l.innerHTML='<span>'+lbl+'</span>';var i=document.createElement('input');i.type=type||'text';i.value=val||'';i.oninput=function(){on(i.value)};l.appendChild(i);return l}
-function shrink(file,cb){var r=new FileReader();r.onload=function(){var im=new Image();im.onload=function(){var M=420,w=im.width,hh=im.height,k=Math.min(1,M/Math.max(w,hh));var cv=document.createElement('canvas');cv.width=Math.round(w*k);cv.height=Math.round(hh*k);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);var u=cv.toDataURL('image/webp',.85);if(u.indexOf('data:image/webp')!==0)u=cv.toDataURL('image/jpeg',.85);cb(u)};im.onerror=function(){alert('画像を読み込めませんでした。')};im.src=r.result};r.readAsDataURL(file)}
-function imgInp(lbl,val,on){var l=document.createElement('div');l.className='f';l.style.display='grid';l.style.gridTemplateColumns='96px 1fr';l.style.gap='6px';l.style.alignItems='center';l.style.margin='4px 0';
+function readImg(file,cb){var r=new FileReader();r.onload=function(){var im=new Image();im.onload=function(){cb(im)};im.onerror=function(){alert('画像を読み込めませんでした。')};im.src=r.result};r.readAsDataURL(file)}
+function encode(im,sx,sy,sw,sh){var M=420,k=Math.min(1,M/Math.max(sw,sh));var cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(sw*k));cv.height=Math.max(1,Math.round(sh*k));cv.getContext('2d').drawImage(im,sx,sy,sw,sh,0,0,cv.width,cv.height);var u=cv.toDataURL('image/webp',.85);if(u.indexOf('data:image/webp')!==0)u=cv.toDataURL('image/jpeg',.85);return u}
+var CR={};
+function cropAsk(im,asp0,cb){var dl=document.getElementById('lm-crop'),ask=document.getElementById('lm-crop-ask'),ui=document.getElementById('lm-crop-ui'),bt=document.getElementById('lm-crop-btns'),tt=document.getElementById('lm-crop-t');
+ document.getElementById('lm-crop-prev').src=im.src;ask.style.display='';ui.style.display='none';tt.textContent='画像をトリミングしますか？';dl.classList.add('on');
+ function btn(t,f,pri){var b=document.createElement('button');b.type='button';b.className='act'+(pri?' primary':'');b.textContent=t;b.onclick=f;bt.appendChild(b)}
+ function close(){dl.classList.remove('on');bt.innerHTML=''}
+ bt.innerHTML='';
+ btn('キャンセル',close);
+ btn('そのまま使う',function(){close();cb(encode(im,0,0,im.naturalWidth,im.naturalHeight))});
+ btn('✂ トリミングする',function(){bt.innerHTML='';ask.style.display='none';ui.style.display='';tt.textContent='トリミング';startCrop(im,asp0);
+  btn('キャンセル',close);btn('決定',function(){var r=CR.rect();close();cb(encode(im,r[0],r[1],r[2],r[3]))},1)},1);
+}
+function startCrop(im,asp){var stg=document.getElementById('lm-crop-stg'),img=document.getElementById('lm-crop-img'),frm=document.getElementById('lm-crop-frm'),zr=document.getElementById('lm-crop-z');
+ img.src=im.src;var iw=im.naturalWidth,ih=im.naturalHeight,W,H,fx,fy,fw,fh,s0,z=1,x=0,y=0;
+ function layout(keep){W=stg.clientWidth;H=stg.clientHeight;var m=24;fw=W-m*2;fh=fw/asp;if(fh>H-m*2){fh=H-m*2;fw=fh*asp}fx=(W-fw)/2;fy=(H-fh)/2;
+  frm.style.left=fx+'px';frm.style.top=fy+'px';frm.style.width=fw+'px';frm.style.height=fh+'px';frm.classList.toggle('circle',asp===1);
+  s0=Math.max(fw/iw,fh/ih);if(!keep){z=1;zr.value=1;x=fx+(fw-iw*s0)/2;y=fy+(fh-ih*s0)/2}clamp();draw()}
+ function sc(){return s0*z}
+ function clamp(){var s=sc();x=Math.min(fx,Math.max(fx+fw-iw*s,x));y=Math.min(fy,Math.max(fy+fh-ih*s,y))}
+ function draw(){img.style.transform='translate('+x+'px,'+y+'px) scale('+sc()+')'}
+ zr.oninput=function(){var cx=fx+fw/2,cy=fy+fh/2,old=sc();z=parseFloat(zr.value);var s=sc();x=cx-(cx-x)*s/old;y=cy-(cy-y)*s/old;clamp();draw()};
+ var drag=null;
+ stg.onpointerdown=function(e){drag={px:e.clientX,py:e.clientY,x:x,y:y};stg.setPointerCapture(e.pointerId);stg.style.cursor='grabbing'};
+ stg.onpointermove=function(e){if(!drag)return;x=drag.x+e.clientX-drag.px;y=drag.y+e.clientY-drag.py;clamp();draw()};
+ stg.onpointerup=stg.onpointercancel=function(){drag=null;stg.style.cursor=''};
+ stg.onwheel=function(e){e.preventDefault();zr.value=Math.min(4,Math.max(1,z*(e.deltaY<0?1.08:1/1.08)));zr.oninput()};
+ document.querySelectorAll('#lm-crop-asp button').forEach(function(b){b.classList.toggle('on',parseFloat(b.dataset.a)===asp);b.onclick=function(){asp=parseFloat(b.dataset.a);document.querySelectorAll('#lm-crop-asp button').forEach(function(c){c.classList.toggle('on',c===b)});layout(false)}});
+ CR.rect=function(){var s=sc();return [(fx-x)/s,(fy-y)/s,fw/s,fh/s]};
+ requestAnimationFrame(function(){layout(false)});
+}
+function pick(file,asp,cb){readImg(file,function(im){cropAsk(im,asp,cb)})}
+function imgInp(lbl,val,on,asp){var l=document.createElement('div');l.className='f';l.style.display='grid';l.style.gridTemplateColumns='96px 1fr';l.style.gap='6px';l.style.alignItems='center';l.style.margin='4px 0';
  l.innerHTML='<span style="color:var(--sub,#666);font-size:12px">'+lbl+'</span>';var w=document.createElement('div');w.className='imgf';
  var th=document.createElement('span');th.className='th';var t=document.createElement('input');t.type='text';t.placeholder='URL／ここに画像を貼り付け（Ctrl+V）';
  var fb=document.createElement('button');fb.type='button';fb.className='mini';fb.textContent='📁';fb.title='画像ファイルを選ぶ';
@@ -6752,14 +6805,14 @@ function imgInp(lbl,val,on){var l=document.createElement('div');l.className='f';
  function setImg(u){show(u);on(u)}
  show(val);
  t.oninput=function(){th.style.backgroundImage=t.value?"url('"+t.value.replace(/'/g,'%27')+"')":'none';on(t.value)};
- function fromItems(items){for(var i=0;i<items.length;i++){var it=items[i];if(it.type&&it.type.indexOf('image/')===0){var f=it.getAsFile?it.getAsFile():null;if(f){shrink(f,setImg);return true}}}return false}
+ function fromItems(items){for(var i=0;i<items.length;i++){var it=items[i];if(it.type&&it.type.indexOf('image/')===0){var f=it.getAsFile?it.getAsFile():null;if(f){pick(f,asp,setImg);return true}}}return false}
  t.addEventListener('paste',function(e){var cd=e.clipboardData;if(cd&&cd.items&&fromItems(cd.items))e.preventDefault()});
- fb.onclick=function(){fi.click()};fi.onchange=function(){if(fi.files[0])shrink(fi.files[0],setImg);fi.value=''};
+ fb.onclick=function(){fi.click()};fi.onchange=function(){if(fi.files[0])pick(fi.files[0],asp,setImg);fi.value=''};
  pb.onclick=function(){if(!navigator.clipboard||!navigator.clipboard.read){alert('このブラウザではボタンからの貼り付けが使えません。入力欄を押して Ctrl+V（長押し→ペースト）で貼り付けてください。');t.focus();return}
-  navigator.clipboard.read().then(function(list){for(var i=0;i<list.length;i++){var ty=list[i].types.filter(function(x){return x.indexOf('image/')===0})[0];if(ty){return list[i].getType(ty).then(function(b){shrink(b,setImg)})}}alert('クリップボードに画像がありません。')}).catch(function(){alert('貼り付けできませんでした。入力欄を押して Ctrl+V で貼り付けてください。');t.focus()})};
+  navigator.clipboard.read().then(function(list){for(var i=0;i<list.length;i++){var ty=list[i].types.filter(function(x){return x.indexOf('image/')===0})[0];if(ty){return list[i].getType(ty).then(function(b){pick(b,asp,setImg)})}}alert('クリップボードに画像がありません。')}).catch(function(){alert('貼り付けできませんでした。入力欄を押して Ctrl+V で貼り付けてください。');t.focus()})};
  xb.onclick=function(){setImg('')};
  w.addEventListener('dragover',function(e){e.preventDefault();w.classList.add('drag')});w.addEventListener('dragleave',function(){w.classList.remove('drag')});
- w.addEventListener('drop',function(e){e.preventDefault();w.classList.remove('drag');var f=e.dataTransfer.files&&e.dataTransfer.files[0];if(f&&f.type.indexOf('image/')===0)shrink(f,setImg)});
+ w.addEventListener('drop',function(e){e.preventDefault();w.classList.remove('drag');var f=e.dataTransfer.files&&e.dataTransfer.files[0];if(f&&f.type.indexOf('image/')===0)pick(f,asp,setImg)});
  [th,t,fb,pb,xb,fi].forEach(function(x){w.appendChild(x)});l.appendChild(w);return l}
 function clr(lbl,val,on){var l=document.createElement('label');l.className='f';l.innerHTML='<span>'+lbl+'</span>';var w=document.createElement('div');w.className='clr';var p=document.createElement('input');p.type='color';var t=document.createElement('input');t.type='text';
  function setv(v){t.value=v;if(/^#[0-9a-fA-F]{6}$/.test(v))p.value=v}setv(val||'#999999');
@@ -6779,7 +6832,7 @@ function render(openIdx){
   function head(){sm.innerHTML='<i style="background:'+esc(col(d.c,'#999'))+'"></i><b>'+esc(d.en||'(名前なし)')+'</b><small>'+(d.lock?'準備中':esc(d.href))+'</small>'}
   head();dt.appendChild(sm);
   var box=document.createElement('div');box.className='in';
-  FIELDS.forEach(function(f){var fn=function(v){d[f[0]]=v;head();pv()};box.appendChild(/^img/.test(f[0])?imgInp(f[1],d[f[0]],fn):inp(f[1],d[f[0]],fn))});
+  FIELDS.forEach(function(f){var fn=function(v){d[f[0]]=v;head();pv()};box.appendChild(/^img/.test(f[0])?imgInp(f[1],d[f[0]],fn,f[0]==='img'?1:1.39):inp(f[1],d[f[0]],fn))});
   COLORS.forEach(function(f){box.appendChild(clr(f[1],d[f[0]],function(v){d[f[0]]=v;head();pv()}))});
   var lk=document.createElement('label');lk.className='f';lk.innerHTML='<span>準備中</span>';var cb=document.createElement('input');cb.type='checkbox';cb.checked=!!d.lock;cb.onchange=function(){d.lock=cb.checked;head();pv()};lk.appendChild(cb);box.appendChild(lk);
   var ops=document.createElement('div');ops.className='ops';
