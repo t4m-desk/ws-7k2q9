@@ -6631,6 +6631,10 @@ posSP+pushSpCSS+growSP+
 #lm .ops{display:flex;gap:4px;flex-wrap:wrap;margin-top:8px}
 #lm .ops button,#lm .mini{padding:3px 8px;border:1px solid var(--line,#ccc);background:#fff;border-radius:6px;cursor:pointer;font-size:12px}
 #lm .ops button.del{color:#b33}
+#lm .imgf{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+#lm .imgf input[type=text]{flex:1;min-width:120px}
+#lm .imgf .th{width:30px;height:30px;border-radius:4px;border:1px solid var(--line,#ccc);background:#eee center/cover no-repeat;flex:none}
+#lm .imgf.drag{outline:2px dashed var(--accent,#7f77dd);outline-offset:2px}
 #lm .hint{font-size:11px;color:var(--sub,#888);margin:2px 0 6px}
 #lm .lm-io{position:absolute;inset:0;background:rgba(0,0,0,.35);display:none;align-items:center;justify-content:center;z-index:2}
 #lm .lm-io.on{display:flex}
@@ -6677,10 +6681,10 @@ var FIELDS=[['en','英語名'],['jp','日本語名（表）'],['short','呼び�
 var COLORS=[['c','テーマ色'],['bg','裏の地の色'],['fg','裏の文字色'],['ln','裏の線の色']];
 var st;
 function load(){try{var s=JSON.parse(localStorage.getItem(KEY));if(s&&s.cards)return s}catch(e){}return JSON.parse(JSON.stringify(DEF))}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
+var warned=false;function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){if(!warned){warned=true;alert('貼り付けた画像が多すぎて、ブラウザに自動保存できませんでした。書き出したコードを控えておいてください。')}}}
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
 function col(s,d){return /^#[0-9a-fA-F]{3,8}$/.test(s||'')?s:d}
-function cssUrl(u){u=String(u||'').trim();if(!u)return '';return "url('"+u.replace(/['"\\()\s<>]/g,function(ch){return encodeURIComponent(ch)})+"')"}
+function cssUrl(u){u=String(u||'').trim();if(!u)return '';if(/^data:image\/[a-z+]+;base64,[A-Za-z0-9+\/=]+$/.test(u))return "url('"+u+"')";return "url('"+u.replace(/['"\\()\s<>]/g,function(ch){return encodeURIComponent(ch)})+"')"}
 function b64(s){return btoa(unescape(encodeURIComponent(s)))}
 function unb64(s){return decodeURIComponent(escape(atob(s)))}
 // ---- 一覧ページのHTMLを作る ----
@@ -6736,6 +6740,27 @@ function build(s){
 var form=document.getElementById('lm-form'),frame=document.getElementById('lm-frame'),tmr;
 function pv(){clearTimeout(tmr);tmr=setTimeout(function(){frame.srcdoc=build(st);save()},150)}
 function inp(lbl,val,on,type){var l=document.createElement('label');l.className='f';l.innerHTML='<span>'+lbl+'</span>';var i=document.createElement('input');i.type=type||'text';i.value=val||'';i.oninput=function(){on(i.value)};l.appendChild(i);return l}
+function shrink(file,cb){var r=new FileReader();r.onload=function(){var im=new Image();im.onload=function(){var M=420,w=im.width,hh=im.height,k=Math.min(1,M/Math.max(w,hh));var cv=document.createElement('canvas');cv.width=Math.round(w*k);cv.height=Math.round(hh*k);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);var u=cv.toDataURL('image/webp',.85);if(u.indexOf('data:image/webp')!==0)u=cv.toDataURL('image/jpeg',.85);cb(u)};im.onerror=function(){alert('画像を読み込めませんでした。')};im.src=r.result};r.readAsDataURL(file)}
+function imgInp(lbl,val,on){var l=document.createElement('div');l.className='f';l.style.display='grid';l.style.gridTemplateColumns='96px 1fr';l.style.gap='6px';l.style.alignItems='center';l.style.margin='4px 0';
+ l.innerHTML='<span style="color:var(--sub,#666);font-size:12px">'+lbl+'</span>';var w=document.createElement('div');w.className='imgf';
+ var th=document.createElement('span');th.className='th';var t=document.createElement('input');t.type='text';t.placeholder='URL／ここに画像を貼り付け（Ctrl+V）';
+ var fb=document.createElement('button');fb.type='button';fb.className='mini';fb.textContent='📁';fb.title='画像ファイルを選ぶ';
+ var pb=document.createElement('button');pb.type='button';pb.className='mini';pb.textContent='📋';pb.title='コピーした画像を貼り付け';
+ var xb=document.createElement('button');xb.type='button';xb.className='mini';xb.textContent='✕';xb.title='画像を外す';
+ var fi=document.createElement('input');fi.type='file';fi.accept='image/*';fi.style.display='none';
+ function show(v){var isData=/^data:/.test(v||'');t.value=isData?'':(v||'');t.placeholder=isData?'（貼り付けた画像・確認用）':'URL／ここに画像を貼り付け（Ctrl+V）';th.style.backgroundImage=v?"url('"+String(v).replace(/'/g,'%27')+"')":'none'}
+ function setImg(u){show(u);on(u)}
+ show(val);
+ t.oninput=function(){th.style.backgroundImage=t.value?"url('"+t.value.replace(/'/g,'%27')+"')":'none';on(t.value)};
+ function fromItems(items){for(var i=0;i<items.length;i++){var it=items[i];if(it.type&&it.type.indexOf('image/')===0){var f=it.getAsFile?it.getAsFile():null;if(f){shrink(f,setImg);return true}}}return false}
+ t.addEventListener('paste',function(e){var cd=e.clipboardData;if(cd&&cd.items&&fromItems(cd.items))e.preventDefault()});
+ fb.onclick=function(){fi.click()};fi.onchange=function(){if(fi.files[0])shrink(fi.files[0],setImg);fi.value=''};
+ pb.onclick=function(){if(!navigator.clipboard||!navigator.clipboard.read){alert('このブラウザではボタンからの貼り付けが使えません。入力欄を押して Ctrl+V（長押し→ペースト）で貼り付けてください。');t.focus();return}
+  navigator.clipboard.read().then(function(list){for(var i=0;i<list.length;i++){var ty=list[i].types.filter(function(x){return x.indexOf('image/')===0})[0];if(ty){return list[i].getType(ty).then(function(b){shrink(b,setImg)})}}alert('クリップボードに画像がありません。')}).catch(function(){alert('貼り付けできませんでした。入力欄を押して Ctrl+V で貼り付けてください。');t.focus()})};
+ xb.onclick=function(){setImg('')};
+ w.addEventListener('dragover',function(e){e.preventDefault();w.classList.add('drag')});w.addEventListener('dragleave',function(){w.classList.remove('drag')});
+ w.addEventListener('drop',function(e){e.preventDefault();w.classList.remove('drag');var f=e.dataTransfer.files&&e.dataTransfer.files[0];if(f&&f.type.indexOf('image/')===0)shrink(f,setImg)});
+ [th,t,fb,pb,xb,fi].forEach(function(x){w.appendChild(x)});l.appendChild(w);return l}
 function clr(lbl,val,on){var l=document.createElement('label');l.className='f';l.innerHTML='<span>'+lbl+'</span>';var w=document.createElement('div');w.className='clr';var p=document.createElement('input');p.type='color';var t=document.createElement('input');t.type='text';
  function setv(v){t.value=v;if(/^#[0-9a-fA-F]{6}$/.test(v))p.value=v}setv(val||'#999999');
  p.oninput=function(){t.value=p.value;on(p.value)};t.oninput=function(){if(/^#[0-9a-fA-F]{6}$/.test(t.value))p.value=t.value;on(t.value)};w.appendChild(p);w.appendChild(t);l.appendChild(w);return l}
@@ -6747,14 +6772,14 @@ function render(openIdx){
  fs.appendChild(inp('戻るリンク先',st.back,function(v){st.back=v;pv()}));
  fs.appendChild(inp('戻るの文字',st.backLabel,function(v){st.backLabel=v;pv()}));
  form.appendChild(fs);
- var h=document.createElement('div');h.className='hint';h.textContent='写真URLは、Tumblrのテーマアセットや投稿の画像URLを貼ります。空なら色で表示。「準備中」にすると裏返らず、リンクもなしになります。';form.appendChild(h);
+ var h=document.createElement('div');h.className='hint';h.textContent='写真は、画像URLを入れるか、📁でファイルを選ぶ／欄に画像を貼り付け（Ctrl+V）／ドラッグで入れられます。貼り付けた画像は確認用（書き出すと文字数が増えます）。空なら色で表示。「準備中」にすると裏返らず、リンクもなしになります。';form.appendChild(h);
  st.cards.forEach(function(d,i){
   var dt=document.createElement('details');dt.className='card';if(i===openIdx)dt.open=true;
   var sm=document.createElement('summary');
   function head(){sm.innerHTML='<i style="background:'+esc(col(d.c,'#999'))+'"></i><b>'+esc(d.en||'(名前なし)')+'</b><small>'+(d.lock?'準備中':esc(d.href))+'</small>'}
   head();dt.appendChild(sm);
   var box=document.createElement('div');box.className='in';
-  FIELDS.forEach(function(f){box.appendChild(inp(f[1],d[f[0]],function(v){d[f[0]]=v;head();pv()}))});
+  FIELDS.forEach(function(f){var fn=function(v){d[f[0]]=v;head();pv()};box.appendChild(/^img/.test(f[0])?imgInp(f[1],d[f[0]],fn):inp(f[1],d[f[0]],fn))});
   COLORS.forEach(function(f){box.appendChild(clr(f[1],d[f[0]],function(v){d[f[0]]=v;head();pv()}))});
   var lk=document.createElement('label');lk.className='f';lk.innerHTML='<span>準備中</span>';var cb=document.createElement('input');cb.type='checkbox';cb.checked=!!d.lock;cb.onchange=function(){d.lock=cb.checked;head();pv()};lk.appendChild(cb);box.appendChild(lk);
   var ops=document.createElement('div');ops.className='ops';
@@ -6773,7 +6798,7 @@ function render(openIdx){
 // ---- 書き出し・読み込み ----
 var io=document.getElementById('lm-io'),ta=document.getElementById('lm-io-ta'),ok=document.getElementById('lm-io-ok'),cp=document.getElementById('lm-io-copy');
 function openIO(mode){io.classList.add('on');
- if(mode==='ex'){document.getElementById('lm-io-t').textContent='書き出し';document.getElementById('lm-io-h').textContent='このコードを Tumblr の /Character（カスタムデザイン）にそのまま貼り付けて保存します。編集用のデータも中に入っているので、あとで「コードから読み込む」で続きを編集できます。';ta.value=build(st);ok.style.display='none';cp.style.display=''}
+ if(mode==='ex'){document.getElementById('lm-io-t').textContent='書き出し';document.getElementById('lm-io-h').textContent='このコードを Tumblr の /Character（カスタムデザイン）にそのまま貼り付けて保存します。編集用のデータも中に入っているので、あとで「コードから読み込む」で続きを編集できます。';ta.value=build(st);ok.style.display='none';cp.style.display='';var hasData=st.cards.some(function(x){return /^data:/.test(x.img||'')||/^data:/.test(x.img2||'')});document.getElementById('lm-io-h').innerHTML='このコードを Tumblr の /Character（カスタムデザイン）に貼り付けて保存します。編集用のデータも入っているので、あとで「コードから読み込む」で続きを編集できます。<br>文字数：'+ta.value.length.toLocaleString()+'字'+(hasData?'<br><b style="color:#b5551d">※貼り付けた画像が入っています（確認用）。文字数が多くTumblrに保存できないことがあるので、本番では画像をURLにしてください。</b>':'')}
  else{document.getElementById('lm-io-t').textContent='コードから読み込む';document.getElementById('lm-io-h').textContent='以前このエディタで書き出した一覧ページのコードを貼り付けてください。';ta.value='';ok.style.display='';cp.style.display='none'}}
 document.getElementById('lm-export').onclick=function(){openIO('ex')};
 document.getElementById('lm-import').onclick=function(){openIO('im')};
